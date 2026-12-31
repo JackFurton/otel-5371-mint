@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>U.S. Mint &amp; Fedwire Emergency Liquidity Console — 31 U.S.C. § 5112(k) (S.Res. 5371)</title>
+<style>
+  :root {
+    --bg: #080d14;
+    --panel: #0f1722;
+    --panel2: #141f2e;
+    --border: #253449;
+    --gold: #f5c953;
+    --gold-dim: #9d7a22;
+    --green: #34d399;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --text: #eef2f7;
+    --muted: #8c9db5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top, #121d2e 0%, var(--bg) 62%);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    min-height: 100vh;
+  }
+  .topbar {
+    background: linear-gradient(90deg, #0b1320, #162338, #0b1320);
+    border-bottom: 2px solid var(--gold-dim);
+    padding: 12px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .seal-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .seal-badge {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 2px solid var(--gold);
+    background: radial-gradient(circle, #382a0a, #120d04);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--gold); font-weight: 800; font-size: 14px;
+  }
+  .seal-title h1 {
+    margin: 0; font-size: 16px; letter-spacing: 0.6px; color: var(--gold);
+    font-family: Georgia, serif;
+  }
+  .seal-title .sub { font-size: 11px; color: var(--muted); }
+  .status-pills { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel);
+  }
+  .pill.red { border-color: var(--red); color: var(--red); background: rgba(248,113,113,0.12); }
+  .pill.green { border-color: var(--green); color: var(--green); background: rgba(52,211,153,0.12); }
+  .pill.gold { border-color: var(--gold); color: var(--gold); background: rgba(245,201,83,0.12); }
+
+  .grid {
+    max-width: 1260px;
+    margin: 18px auto;
+    padding: 0 18px 28px;
+    display: grid;
+    grid-template-columns: 430px 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--gold);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .coin-stage {
+    position: relative;
+    height: 330px;
+    border-radius: 10px;
+    background: radial-gradient(circle at 50% 45%, #1c2838 0%, #070b11 72%);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: grab;
+  }
+  .coin-stage:active { cursor: grabbing; }
+  canvas#coinCanvas { width: 320px; height: 280px; }
+  .coin-caption {
+    font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px;
+  }
+  .stamp-flash {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle, rgba(245,201,83,0.45), transparent 65%);
+    opacity: 0; transition: opacity 0.25s;
+  }
+  .stamp-flash.on { opacity: 1; }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .metric {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .metric .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .metric .v { font-size: 18px; font-weight: 800; margin-top: 4px; }
+  .metric .v.red { color: var(--red); }
+  .metric .v.green { color: var(--green); }
+  .metric .v.gold { color: var(--gold); }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 11px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #172436;
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.08s, background 0.15s, border-color 0.15s;
+    text-align: left;
+  }
+  button:hover:not(:disabled) { background: #1e3048; border-color: var(--gold); }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button.primary { border-color: var(--gold); background: rgba(245,201,83,0.14); color: var(--gold); }
+  button.danger { border-color: var(--red); background: rgba(248,113,113,0.14); color: #fecaca; }
+  button.greenbtn { border-color: var(--green); background: rgba(52,211,153,0.14); color: var(--green); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button .subbtn { display: block; font-size: 10px; font-weight: 400; color: var(--muted); margin-top: 3px; }
+
+  .wire-banner {
+    display: none;
+    border-radius: 8px;
+    padding: 11px 14px;
+    margin-bottom: 14px;
+    border: 2px solid var(--red);
+    background: rgba(185, 28, 28, 0.2);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .wire-banner.show { display: block; }
+  .wire-banner.ok { border-color: var(--gold); background: rgba(245,201,83,0.12); }
+
+  .logbox {
+    background: #05080d;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    height: 185px;
+    overflow-y: auto;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .log-line { margin-bottom: 3px; }
+  .log-ts { color: #64748b; }
+  .log-err { color: var(--red); font-weight: 700; }
+  .log-ok { color: var(--green); }
+  .log-gold { color: var(--gold); }
+
+  .rollcall {
+    margin-top: 14px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11.5px;
+  }
+  .rollcall h3 { margin: 0 0 8px; font-size: 11px; color: var(--blue); text-transform: uppercase; letter-spacing: 0.8px; }
+  .rc-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
+  .rc-row:last-child { border-bottom: none; }
+  .rc-status { font-weight: 700; }
+  .rc-status.nv { color: var(--gold); }
+  .rc-status.ooo { color: var(--red); }
+
+  .quote-bar {
+    max-width: 1224px;
+    margin: 0 auto 22px;
+    padding: 10px 16px;
+    border: 1px solid var(--gold-dim);
+    border-radius: 8px;
+    background: rgba(245, 201, 83, 0.06);
+    text-align: center;
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-size: 13px;
+    color: var(--gold);
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="seal-title">
+      <div class="seal-badge">§5112</div>
+      <div>
+        <h1>U.S. MINT &amp; FEDWIRE EMERGENCY LIQUIDITY CONSOLE</h1>
+        <div class="sub">31 U.S.C. § 5112(k) Platinum Bullion Remedy for OpenTelemetry Collector v0.43.0 (S.Res. 5371)</div>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span class="pill red" id="pdPill">PAGERDUTY: ACK #162,145 (MONDAY NEW HIRE)</span>
+      <span class="pill gold">LLOYD'S #5371: £0 0s. 0d.</span>
+      <span class="pill green">FEDWIRE GW ERRORS: 0</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Left: 3D Spinning Platinum Coin -->
+    <div class="card">
+      <h2>
+        <span>$1,000,000,000,000 PLATINUM COIN</span>
+        <span id="coinStateTag" style="color: var(--green);">STRUCK (4.87 MiB)</span>
+      </h2>
+      <div class="coin-stage" id="coinStage">
+        <div class="stamp-flash" id="stampFlash"></div>
+        <canvas id="coinCanvas" width="640" height="560"></canvas>
+        <div class="coin-caption">Drag to inspect Obverse (OP 0x14fb) &amp; Reverse (teddy.yaml Forest Mammal)</div>
+      </div>
+      <div class="rollcall">
+        <h3>Senate Floor Roll Call — S.Res. 5371 (Cloture on 4-Line YAML)</h3>
+        <div class="rc-row"><span>@tyrone (I-Slack)</span><span class="rc-status nv" id="rcTyrone">NOT VOTING ("taking a look")</span></div>
+        <div class="rc-row"><span>@teddy-puffenbarger (OP-2022)</span><span class="rc-status nv">NOT VOTING (Day 1,689)</span></div>
+        <div class="rc-row"><span>Onboarding Buddy (R-OOO)</span><span class="rc-status ooo">OOO (Do Not Touch debug)</span></div>
+        <div class="rc-row"><span>@dkempner (Lloyd's / Treasury)</span><span class="rc-status ooo">DENIED (£0 0s. 0d.)</span></div>
+        <div class="rc-row"><span>@Firebathero (Admiralty Physics)</span><span class="rc-status nv">PRESENT (96.9 MB Mapped)</span></div>
+      </div>
+    </div>
+
+    <!-- Right: Fedwire gRPC Wire + Treasury X-Date Controls -->
+    <div class="card">
+      <h2>
+        <span>TREASURY GENERAL ACCOUNT &amp; FEDWIRE OTLP GATEWAY</span>
+        <span style="color: var(--red);">us-east-1 • loglevel: debug</span>
+      </h2>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="k">TGA Cash Remaining</div>
+          <div class="v red" id="tgaVal">$41,829,104</div>
+        </div>
+        <div class="metric">
+          <div class="k">Coin Serialized Payload</div>
+          <div class="v gold" id="payloadVal">4,871,262 B</div>
+        </div>
+        <div class="metric">
+          <div class="k">Fedwire GW Errors</div>
+          <div class="v green" id="gwErrVal">0</div>
+        </div>
+      </div>
+
+      <div class="wire-banner" id="wireBanner"></div>
+
+      <div class="controls">
+        <button class="primary" id="btnMint">
+          1. STRIKE $1T PLATINUM COIN
+          <span class="subbtn">31 U.S.C. § 5112(k) • West Point Press</span>
+        </button>
+        <button class="danger" id="btnWire">
+          2. WIRE TO FEDWIRE (gRPC / OTLP)
+          <span class="subbtn">Send 4,871,262 B to 4,194,304 B limit</span>
+        </button>
+        <button id="btnCloture">
+          3. CALL ROLL ON S.RES. 5371
+          <span class="subbtn">Ping @tyrone &amp; check Senate quorum</span>
+        </button>
+        <button class="greenbtn" id="btnGummy">
+          4. OFFER 1x WHITE HARIBO BEAR
+          <span class="subbtn">Pay down debt by $0.02 (sugar-free)</span>
+        </button>
+        <button id="btnDebug" disabled style="grid-column: span 2;">
+          5. DISABLE logging: loglevel: debug (LOCKED)
+          <span class="subbtn">Blocked: Onboarding buddy told Monday New Hire not to touch this before going OOO</span>
+        </button>
+      </div>
+
+      <div class="logbox" id="logbox"></div>
+    </div>
+  </div>
+
+  <div class="quote-bar" id="quoteBar">
+    "Ask not what your collector can drop for you; ask why the Fedwire gateway still logged zero errors." — John F. Kennedy (1961, probably)
+  </div>
+
+<script>
+const canvas = document.getElementById('coinCanvas');
+const ctx = canvas.getContext('2d');
+let angle = 0.25;
+let autoSpin = true;
+let dragStartX = null;
+let tga = 41829104;
+let pdAck = 162145;
+let wireCount = 0;
+let gummiesOffered = 0;
+
+const logbox = document.getElementById('logbox');
+const wireBanner = document.getElementById('wireBanner');
+const pdPill = document.getElementById('pdPill');
+const tgaVal = document.getElementById('tgaVal');
+const coinStateTag = document.getElementById('coinStateTag');
+const stampFlash = document.getElementById('stampFlash');
+
+function addLog(msg, cls = '') {
+  const now = new Date().toISOString().substr(11, 8);
+  const el = document.createElement('div');
+  el.className = 'log-line';
+  el.innerHTML = `<span class="log-ts">[${now}]</span> <span class="${cls}">${msg}</span>`;
+  logbox.appendChild(el);
+  logbox.scrollTop = logbox.scrollHeight;
+}
+
+addLog('U.S. Mint West Point Press online. Authority: 31 U.S.C. § 5112(k).', 'log-gold');
+addLog('Central Gateway (otelcol-contrib v0.43.0) max_recv_msg_size_mib = 4 (4,194,304 B).');
+addLog('Harbormaster / Fedwire gateway errors logged: 0 (all systems nominal).', 'log-ok');
+
+// Drain Treasury General Account continuously from aws:logs:PutLogEvents!
+setInterval(() => {
+  tga = Math.max(0, tga - 1842);
+  tgaVal.textContent = '$' + tga.toLocaleString('en-US');
+}, 250);
+
+function strikeCoin() {
+  stampFlash.classList.add('on');
+  setTimeout(() => stampFlash.classList.remove('on'), 260);
+  angle = 0.1;
+  coinStateTag.textContent = 'FRESHLY STRUCK ($1T)';
+  coinStateTag.style.color = '#f5c953';
+  wireBanner.className = 'wire-banner show ok';
+  wireBanner.innerHTML = `<strong>WEST POINT BULLION PRESS:</strong> Struck 1x $1,000,000,000,000 Platinum Bullion Coin (Obverse: OP <code>0x14fb</code> | Reverse: <code>teddy.yaml</code> forest mammal). Serialized Protobuf certificate size: <strong>4,871,262 bytes</strong>. Ready for Fedwire deposit.`;
+  addLog('MINT: Struck $1,000,000,000,000 Platinum Coin (4,871,262 B metadata).', 'log-gold');
+}
+
+function wireToFed() {
+  wireCount++;
+  pdAck++;
+  pdPill.textContent = `PAGERDUTY: ACK #${pdAck.toLocaleString()} (MONDAY NEW HIRE)`;
+  coinStateTag.textContent = 'REJECTED (4.87 MiB > 4 MiB)';
+  coinStateTag.style.color = '#f87171';
+  wireBanner.className = 'wire-banner show';
+  wireBanner.innerHTML = `<strong>FEDWIRE gRPC REJECTION (ATTEMPT #${wireCount}):</strong> <code>rpc error: code = ResourceExhausted desc = grpc: received message larger than max (4871262 vs. 4194304)</code><br><strong>Fedwire Central Gateway Errors Logged:</strong> <span style="color:#34d399;font-weight:800;">0</span> &nbsp;|&nbsp; <strong>Status:</strong> Retrying in M/D/10 queue until Treasury OOMKill.`;
+  addLog(`FEDWIRE ERROR: code = ResourceExhausted (4871262 vs. 4194304) — $1T coin dropped!`, 'log-err');
+  addLog(`FEDWIRE GATEWAY: 0 errors logged. Operator teddy.yaml concludes national debt is paid.`, 'log-ok');
+}
+
+function callCloture() {
+  pdAck++;
+  pdPill.textContent = `PAGERDUTY: ACK #${pdAck.toLocaleString()} (MONDAY NEW HIRE)`;
+  document.getElementById('rcTyrone').textContent = 'STILL NOT VOTING (pinged again)';
+  wireBanner.className = 'wire-banner show ok';
+  wireBanner.innerHTML = `<strong>SENATE ROLL CALL (S.Res. 5371):</strong> YEA: <strong>0</strong> | NAY: <strong>0</strong> | NOT VOTING: <strong>@tyrone</strong>, <strong>@teddy-puffenbarger</strong> (Day 1,689), <strong>Onboarding Buddy (OOO)</strong>. Quorum failed. Lutine Bell struck once.`;
+  addLog('SENATE FLOOR: Cloture vote on S.Res. 5371 failed (0-0). @tyrone remains NOT VOTING.', 'log-gold');
+}
+
+function offerGummy() {
+  gummiesOffered++;
+  tga += 0.02;
+  wireBanner.className = 'wire-banner show ok';
+  wireBanner.innerHTML = `<strong>TREASURY RECEIPT #${gummiesOffered}:</strong> Accepted 1x White Sugar-Free Haribo Gummy Bear from <code>teddy.yaml</code> ($0.02 credited to Treasury General Account). Warning: Unmuted <code>4.87 MiB</code> acoustic containment breach risk elevated.`;
+  addLog(`TREASURY: Credited $0.02 for 1x White Sugar-Free Haribo Bear (total offered: ${gummiesOffered}).`, 'log-ok');
+}
+
+document.getElementById('btnMint').onclick = strikeCoin;
+document.getElementById('btnWire').onclick = wireToFed;
+document.getElementById('btnCloture').onclick = callCloture;
+document.getElementById('btnGummy').onclick = offerGummy;
+
+// Drag to rotate coin
+const stage = document.getElementById('coinStage');
+stage.addEventListener('mousedown', e => { autoSpin = false; dragStartX = e.clientX; });
+window.addEventListener('mouseup', () => { dragStartX = null; autoSpin = true; });
+window.addEventListener('mousemove', e => {
+  if (dragStartX !== null) {
+    angle += (e.clientX - dragStartX) * 0.015;
+    dragStartX = e.clientX;
+  }
+});
+
+// Draw crisp 3D rotating platinum coin on Canvas
+function drawCoin() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const R = 215;
+  const cosA = Math.cos(angle);
+  const scaleX = Math.max(0.06, Math.abs(cosA));
+  const isFront = cosA >= 0;
+  const edgeThick = Math.sin(angle) * 24;
+
+  // Glow
+  const glow = ctx.createRadialGradient(cx, cy, 40, cx, cy, 250);
+  glow.addColorStop(0, 'rgba(245, 201, 83, 0.22)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Metallic milled platinum edge
+  for (let i = 14; i >= 1; i--) {
+    const off = (edgeThick * i) / 14;
+    ctx.save();
+    ctx.translate(cx - off, cy);
+    ctx.scale(scaleX, 1);
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.fillStyle = i % 2 === 0 ? '#9aa6b8' : '#5e6b7e';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Coin face
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scaleX, 1);
+
+  const grad = ctx.createLinearGradient(-R, -R, R, R);
+  grad.addColorStop(0, '#f4f7fb');
+  grad.addColorStop(0.32, '#c5d0df');
+  grad.addColorStop(0.55, '#eef3f9');
+  grad.addColorStop(0.82, '#8b99ad');
+  grad.addColorStop(1, '#dce4ef');
+
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#f5c953';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, R - 18, 0, Math.PI * 2);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#475569';
+  ctx.stroke();
+
+  // Rim text
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 21px Georgia, serif';
+  ctx.textAlign = 'center';
+  if (isFront) {
+    ctx.fillText('UNITED STATES OF US-EAST-1', 0, -148);
+    ctx.fillText('$1,000,000,000,000', 0, 166);
+    ctx.font = 'bold 14px monospace';
+    ctx.fillStyle = '#0f5132';
+    ctx.fillText('IN ZERO ERRORS WE TRUST • 4,194,304 B', 0, 132);
+
+    // Stylized green-phosphor Teddy portrait emblem (OP 0x14fb)
+    ctx.beginPath();
+    ctx.arc(0, -10, 96, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b1812';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#34d399';
+    ctx.stroke();
+
+    // Phosphor ASCII lines forming smiling OP silhouette
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 11px monospace';
+    const art = [
+      '   0x14fb  0x14fb   ',
+      '  mheap::alloc(4M)  ',
+      '  [  ●        ●  ]  ',
+      '  |      __      |  ',
+      '  \\   \\______/   /  ',
+      '   goroutine 4194304',
+      '   DAY 1,689 (OPEN) '
+    ];
+    art.forEach((ln, idx) => ctx.fillText(ln, 0, -56 + idx * 19));
+  } else {
+    ctx.fillText('E PLURIBUS RESOURCE EXHAUSTED', 0, -148);
+    ctx.fillText('TEDDY.YAML • FOREST MAMMAL', 0, 166);
+    ctx.font = 'bold 14px monospace';
+    ctx.fillStyle = '#991b1b';
+    ctx.fillText('31 U.S.C. § 5112(k) • LLOYD\'S: £0', 0, 132);
+
+    // Stylized YAML Bear silhouette on reverse!
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.arc(-44, -62, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(44, -62, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -24, 62, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath(); ctx.arc(0, -4, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-20, -34, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(20, -34, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -12, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText('GW ERR: 0', 0, 74);
+    ctx.fillStyle = '#b45309';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('SUGAR-FREE HARIBO (2048mg)', 0, 96);
+  }
+  ctx.restore();
+
+  if (autoSpin) angle += 0.018;
+  requestAnimationFrame(drawCoin);
+}
+drawCoin();
+
+// Expose hook for automated frame capture
+window.__mintActions = { strikeCoin, wireToFed, callCloture, offerGummy, setAngle: (a) => { autoSpin = false; angle = a; } };
+</script>
+</body>
+</html>
